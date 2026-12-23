@@ -21,7 +21,7 @@ packaging==26.4
 platformdirs==4.16.0
 propcache==0.5.4
 pycparser==3.12
-Pygments==2.21.0
+Pygments==2.21.1
 PyJWT==2.15.1
 python-dotenv==1.2.4
 PyYAML==6.0.5
