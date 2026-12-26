@@ -23,7 +23,7 @@ propcache==0.5.4
 pycparser==3.12
 Pygments==2.21.1
 PyJWT==2.15.1
-python-dotenv==1.2.4
+python-dotenv==1.2.5
 PyYAML==6.0.5
 requests==2.34.2
 rich==15.0.0
