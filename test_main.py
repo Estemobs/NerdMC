@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest import mock
 
-# main.py charge la config à l'import : on pointe vers l'exemple fourni.
+# main.py loads the config on import: point it to the provided example.
 os.environ.setdefault('NERDMC_CONFIG', 'config.json.example')
 
 import main  # noqa: E402

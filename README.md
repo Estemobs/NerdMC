@@ -1,118 +1,116 @@
 # NerdMC
 
-NerdMC est un bot Discord. Il permet d'envoyer les messages du jeu en temps réel sur un canal Discord spécifique.
+NerdMC is a Discord bot. It relays the game messages live to a chosen Discord channel.
 
-## Fonctionnalités principales
+## Main features
 
-- Envoi le tchat Minecraft en temps réel sur un canal Discord
-- Activation/désactivation du flux
-- Formatage des messages pour une meilleure lisibilité
-- **Nouvelle commande `!status`** : Affiche l'état actuel du bot (canal Minecraft, lecture des logs, processus, configuration)
-- Gestion améliorée des erreurs et des ressources
-- Validation de la configuration au démarrage
+- Sends the Minecraft chat live to a Discord channel
+- Turns the relay on or off
+- Formats messages to make them easier to read
+- **`!status` command**: shows the current state of the bot (Minecraft channel, log reading, process, configuration)
+- Handles errors and resources cleanly
+- Checks the configuration at startup
 
 ## Installation
 
-### Clonage du dépôt
+### Clone the repository
 
-Clonnez le dépôt Git :
 ```
 git clone https://github.com/estemobs/NerdMC.git
 ```
 
-### Installation des dépendances
+### Install the dependencies
 
-Installez les dépendances en exécutant :
 ```
 pip install -r requirements.txt
 ```
 
 ### Configuration
 
-Copiez le fichier d'exemple et remplissez vos informations :
+Copy the example file and fill in your details:
 
 ```bash
 cp config.json.example config.json
 ```
 
-Paramètres disponibles dans `config.json` :
+Settings available in `config.json`:
 
-| Champ | Description | Obligatoire |
-|-------|-------------|-------------|
-| `token` | Token de votre bot Discord | Oui |
-| `command_prefix` | Préfixe des commandes (ex: `!`) | Oui |
-| `minecraft_log_path` | Chemin vers le fichier `latest.log` de Minecraft | Non (défaut: `/home/minecraft/logs/latest.log`) |
-| `minecraft_tmux_session` | Nom de la session tmux du serveur Minecraft | Non (défaut: `minecraft`) |
-| `use_sudo` | `true` si le bot nécessite sudo pour tail/tmux | Non (défaut: `true`) |
+| Field | Description | Required |
+|-------|-------------|----------|
+| `token` | Token of your Discord bot | Yes |
+| `command_prefix` | Command prefix (e.g. `!`) | Yes |
+| `minecraft_log_path` | Path to the Minecraft `latest.log` file | No (default: `/home/minecraft/logs/latest.log`) |
+| `minecraft_tmux_session` | Name of the Minecraft server's tmux session | No (default: `minecraft`) |
+| `use_sudo` | `true` if the bot needs sudo for tail/tmux | No (default: `true`) |
 
-> **Note** : Le bot valide la configuration au démarrage et quittera avec un message d'erreur clair si des champs obligatoires sont manquants ou si le JSON est invalide.
+> **Note**: the bot checks the configuration at startup and exits with a clear error message if a required field is missing or if the JSON is invalid.
 
-## Utilisation
+## Usage
 
-Lancez le bot Discord :
+Start the Discord bot:
 ```
 python main.py
 ```
 
-### Commandes Discord
+### Discord commands
 
-Le bot répond aux commandes suivantes dans les canaux où il a la permission de lire et d'envoyer des messages :
+The bot answers these commands in the channels where it can read and send messages:
 
-- `!enable` : Active le relais entre Minecraft et Discord dans le canal actuel
-- `!disable` : Désactive le relais entre Minecraft et Discord
-- `!status` : Affiche l'état actuel du bot (disponible dans n'importe quel canal où le bot peut envoyer des messages)
+- `!enable`: turns on the relay between Minecraft and Discord in the current channel
+- `!disable`: turns off the relay between Minecraft and Discord
+- `!status`: shows the current state of the bot (in any channel where the bot can send messages)
 
-Le canal du relais est enregistré dans `relay_state.json`, à côté de `config.json` : le relais reprend tout seul après un redémarrage du bot, jusqu'à `!disable`.
+The relay channel is saved in `relay_state.json`, next to `config.json`: the relay resumes by itself after a bot restart, until `!disable`.
 
-> **Note** : Les commandes `!enable` et `!disable` nécessitent la permission d'administrateur sur le serveur Discord.
+> **Note**: `!enable` and `!disable` require the administrator permission on the Discord server.
 
-## Avertissements
+## Notes
 
-- Assurez-vous que `tmux` est installé sur votre système et que votre serveur Minecraft tourne dans une session tmux nommée (par défaut `minecraft`).
-- Si `use_sudo` est `true`, le bot doit pouvoir exécuter `sudo tail` et `sudo tmux` sans mot de passe. Ajoutez une règle sudoers si nécessaire.
-- Vérifiez que votre compte Discord bot a les permissions nécessaires pour interagir avec les canaux.
-- Le bot nécessite un accès en lecture au fichier de log Minecraft (`latest.log`). Assurez-vous que le bot a les permissions nécessaires pour lire ce fichier.
+- Make sure that `tmux` is installed and that your Minecraft server runs in a named tmux session (`minecraft` by default).
+- If `use_sudo` is `true`, the bot must be able to run `sudo tail` and `sudo tmux` without a password. Add a sudoers rule if needed.
+- Check that your Discord bot account has the permissions it needs in the channels.
+- The bot needs read access to the Minecraft log file (`latest.log`).
 
-## Dépannage
+## Troubleshooting
 
-### Le bot ne démarre pas
+### The bot does not start
 
-- Vérifiez que le fichier `config.json` existe et contient un JSON valide
-- Assurez-vous que les champs obligatoires `token` et `command_prefix` sont présents et non vides
-- Consultez les messages d'erreur affichés au démarrage pour plus de détails
+- Check that `config.json` exists and contains valid JSON
+- Make sure that the required fields `token` and `command_prefix` are present and not empty
+- Read the error messages shown at startup for details
 
-### Aucun message Minecraft n'apparaît dans Discord
+### No Minecraft message appears in Discord
 
-- Utilisez la commande `!status` pour vérifier l'état du bot
-- Assurez-vous que le relais est activé (`!enable` dans le canal souhaité)
-- Vérifiez que le fichier de log Minecraft existe au chemin spécifié dans la configuration
-- Confirmez que le bot a la permission de lire le fichier de log
-- Vérifiez que le processus de lecture des logs est actif (visible dans `!status`)
+- Use `!status` to check the state of the bot
+- Make sure that the relay is on (`!enable` in the channel you want)
+- Check that the Minecraft log file exists at the configured path
+- Check that the bot is allowed to read the log file
+- Check that the log reading process is active (shown in `!status`)
 
-### Les messages Discord n'apparaissent pas dans Minecraft
+### Discord messages do not appear in Minecraft
 
-- Utilisez la commande `!status` pour vérifier que le canal Minecraft est défini
-- Assurez-vous que le serveur Minecraft tourne dans une session tmux nommée comme spécifié dans la configuration
-- Vérifiez que le bot a la permission d'exécuter les commandes tmux (avec sudo si nécessaire)
-- Consultez les logs du bot pour voir les erreurs lors de l'envoi des messages
+- Use `!status` to check that the Minecraft channel is set
+- Make sure that the Minecraft server runs in a tmux session with the configured name
+- Check that the bot is allowed to run the tmux commands (with sudo if needed)
+- Read the bot logs for errors raised while sending messages
 
-## État du projet
+## Project status
 
-Version 1.0.1 — **projet terminé**. Toutes les fonctionnalités décrites ci-dessus sont livrées et couvertes par des tests unitaires (`python -m unittest -v`) ; le CI exécute le lint (`ruff check .`), les tests et le compile check. Aucun ticket fonctionnel ouvert ; les mises à jour de dépendances sont automatisées par Renovate.
+Version 1.0.1: **project finished**. Every feature described above is delivered and covered by unit tests (`python -m unittest -v`); the CI runs the linter (`ruff check .`), the tests and the compile check. Dependency updates are automated by Renovate.
 
-> Dernière étape recommandée avant mise en production : valider le relais en conditions réelles sur un serveur Minecraft (`tmux` + `sudo`) et un serveur Discord de test.
+> Recommended last step before production: check the relay in real conditions, on a Minecraft server (`tmux` + `sudo`) and a test Discord server.
 
-## Contribution
+## Contributing
 
-Vous pouvez contribuer au développement de ce bot en soumettant des pull requests ou en participant aux discussions sur GitHub.
+You can contribute to this bot with pull requests or by joining the discussions on GitHub.
 
-Lors de la soumission de pull requests :
-1. Forkez le dépôt
-2. Créez une branche pour votre fonctionnalité (`git checkout -b feature/amazing-feature`)
-3. Commitez vos changements (`git commit -m 'Add some amazing feature'`)
-4. Poussez vers la branche (`git push origin feature/amazing-feature`)
-5. Ouvrez une pull request
+To send a pull request:
+1. Fork the repository
+2. Create a branch for your feature (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add some amazing feature'`)
+4. Push the branch (`git push origin feature/amazing-feature`)
+5. Open a pull request
 
-## Licence
+## License
 
-Ce projet est sous licence MIT - voir le fichier [LICENSE](LICENSE) pour plus de détails.
+This project is under the MIT license, see the [LICENSE](LICENSE) file for details.

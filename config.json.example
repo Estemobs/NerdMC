@@ -1,5 +1,5 @@
 {
-    "token": "votre_token_discord",
+    "token": "your_discord_token",
     "command_prefix": "!",
     "minecraft_log_path": "/home/minecraft/logs/latest.log",
     "minecraft_tmux_session": "minecraft",

@@ -15,8 +15,8 @@ config_path = os.environ.get('NERDMC_CONFIG', 'config.json')
 # Kept next to the config file, so the relay can be restored after a restart.
 state_path = os.path.join(os.path.dirname(os.path.abspath(config_path)), 'relay_state.json')
 SAVE_FAILED = (
-    "Attention : ce choix n'a pas pu être enregistré, "
-    "le bot reviendra à l'état précédent s'il redémarre."
+    "Warning: this choice could not be saved, "
+    "the bot will go back to the previous state if it restarts."
 )
 REQUIRED_SETTINGS = ('token', 'command_prefix')
 MAX_RELAY_LENGTH = 256  # same limit as the game chat
@@ -37,12 +37,12 @@ def load_config(path):
     except (OSError, json.JSONDecodeError) as exc:
         raise SystemExit(f"Configuration invalide ({path}) : {exc}") from exc
     if not isinstance(data, dict):
-        raise SystemExit(f"Configuration invalide ({path}) : un objet JSON est attendu.")
+        raise SystemExit(f"Invalid configuration ({path}): a JSON object is expected.")
     missing = [key for key in REQUIRED_SETTINGS if not data.get(key)]
     if missing:
         raise SystemExit(f"Configuration invalide ({path}) : champs manquants {', '.join(missing)}.")
     if not isinstance(data['command_prefix'], str) or not data['command_prefix'].strip():
-        raise SystemExit(f"Configuration invalide ({path}) : command_prefix doit être une chaîne non vide.")
+        raise SystemExit(f"Invalid configuration ({path}): command_prefix must be a non-empty string.")
     return data
 
 
@@ -54,7 +54,7 @@ def load_relay_channel(path):
     except FileNotFoundError:
         return None
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        log.warning("État du relais illisible (%s) : %s", path, exc)
+        log.warning("Unreadable relay state (%s): %s", path, exc)
         return None
     return channel_id if isinstance(channel_id, int) else None
 
@@ -71,7 +71,7 @@ def save_relay_channel(path, channel_id):
             json.dump({'channel_id': channel_id}, f)
         os.replace(tmp_path, path)
     except OSError as exc:
-        log.warning("Impossible d'enregistrer l'état du relais (%s) : %s", path, exc)
+        log.warning("Could not save the relay state (%s): %s", path, exc)
         return False
     return True
 
@@ -93,11 +93,11 @@ bot = commands.Bot(
 )
 
 if shutil.which('tmux') is None:
-    log.warning("tmux introuvable dans le PATH : l'envoi Discord → Minecraft ne fonctionnera pas.")
+    log.warning("tmux not found in PATH: sending from Discord to Minecraft will not work.")
 
 
 def _terminate(proc):
-    """Tue le groupe de processus : sudo lance tail dans un sous-processus."""
+    """Kill the process group: sudo runs tail in a subprocess."""
     if proc is None or proc.poll() is not None:
         return
     try:
@@ -118,7 +118,7 @@ async def _stop_relay():
         try:
             await asyncio.wait_for(asyncio.to_thread(proc.wait), timeout=5.0)
         except asyncio.TimeoutError:
-            log.warning("Le processus tail ne s'arrête pas, kill forcé.")
+            log.warning("The tail process does not stop, killing it.")
             try:
                 os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
             except ProcessLookupError:
@@ -157,16 +157,16 @@ async def _restore_relay():
         try:
             channel = await bot.fetch_channel(channel_id)
         except (discord.DiscordException, OSError) as exc:
-            log.warning("Relais non rétabli : canal %s introuvable (%s).", channel_id, exc)
+            log.warning("Relay not restored: channel %s not found (%s).", channel_id, exc)
             return
         if getattr(bot, 'minecraft_channel_id', None):  # enabled in the meantime
             return
     try:
         _start_relay(channel)
     except OSError:
-        log.exception("Relais non rétabli : lecture des logs impossible")
+        log.exception("Relay not restored: could not read the logs")
         return
-    log.info("Relais rétabli dans le canal %s.", channel_id)
+    log.info("Relay restored in channel %s.", channel_id)
 
 
 async def _read_log(channel, proc):
@@ -182,7 +182,7 @@ async def _read_log(channel, proc):
     except asyncio.CancelledError:
         pass
     except Exception:
-        log.exception("Erreur dans la lecture des logs Minecraft")
+        log.exception("Error while reading the Minecraft logs")
 
 
 def _cleanup():
@@ -204,13 +204,13 @@ async def on_ready():
 @bot.command()
 async def enable(ctx):
     if not ctx.author.guild_permissions.administrator:
-        await ctx.send("Vous n'avez pas les permissions nécessaires pour exécuter cette commande.")
+        await ctx.send("You do not have the permissions needed to run this command.")
         return
 
     await _stop_relay()
     _start_relay(ctx.channel)
     saved = save_relay_channel(state_path, ctx.channel.id)
-    await ctx.send("Relais actif : Minecraft → Discord et Discord → Minecraft dans ce canal.")
+    await ctx.send("Relay on: Minecraft → Discord and Discord → Minecraft in this channel.")
     if not saved:
         await ctx.send(SAVE_FAILED)
 
@@ -218,16 +218,16 @@ async def enable(ctx):
 @bot.command()
 async def disable(ctx):
     if not ctx.author.guild_permissions.administrator:
-        await ctx.send("Vous n'avez pas les permissions nécessaires pour exécuter cette commande.")
+        await ctx.send("You do not have the permissions needed to run this command.")
         return
 
     # Also forget a saved relay that could not be restored.
     saved = save_relay_channel(state_path, None)
     if getattr(bot, 'minecraft_channel_id', None):
         await _stop_relay()
-        await ctx.send("Relais désactivé.")
+        await ctx.send("Relay turned off.")
     else:
-        await ctx.send("Le relais n'était pas activé.")
+        await ctx.send("The relay was not on.")
     if not saved:
         await ctx.send(SAVE_FAILED)
 
@@ -238,18 +238,18 @@ async def status(ctx):
     process = getattr(bot, 'minecraft_log_process', None)
     process_running = process is not None and process.poll() is None
     embed = discord.Embed(
-        title="NerdMC — état",
+        title="NerdMC status",
         color=discord.Color.green() if channel_id else discord.Color.orange(),
     )
     embed.add_field(
-        name="Relais Discord → Minecraft",
-        value=f"<#{channel_id}>" if channel_id else "désactivé",
+        name="Discord → Minecraft relay",
+        value=f"<#{channel_id}>" if channel_id else "off",
         inline=False,
     )
-    embed.add_field(name="Lecture des logs", value="active" if process_running else "inactive", inline=True)
-    embed.add_field(name="Fichier de log", value=f"`{minecraft_log_path}`", inline=True)
-    embed.add_field(name="Session tmux", value=f"`{minecraft_tmux_session}`", inline=True)
-    embed.add_field(name="sudo", value="oui" if use_sudo else "non", inline=True)
+    embed.add_field(name="Log reading", value="active" if process_running else "inactive", inline=True)
+    embed.add_field(name="Log file", value=f"`{minecraft_log_path}`", inline=True)
+    embed.add_field(name="tmux session", value=f"`{minecraft_tmux_session}`", inline=True)
+    embed.add_field(name="sudo", value="yes" if use_sudo else "no", inline=True)
     await ctx.send(embed=embed)
 
 
@@ -281,11 +281,11 @@ async def _send_to_minecraft(username, text):
             text=True,
             check=True,
         )
-        log.info("Message envoyé dans Minecraft : %s", text)
+        log.info("Message sent to Minecraft: %s", text)
     except subprocess.CalledProcessError as e:
-        log.error("Erreur lors de l'envoi du message dans Minecraft : %s\n%s", e, e.stderr)
+        log.error("Error while sending the message to Minecraft: %s\n%s", e, e.stderr)
     except Exception:
-        log.exception("Erreur lors de l'envoi du message dans Minecraft")
+        log.exception("Error while sending the message to Minecraft")
 
 
 @bot.event
