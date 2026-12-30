@@ -11,6 +11,12 @@ import signal
 import re
 
 config_path = os.environ.get('NERDMC_CONFIG', 'config.json')
+# Kept next to the config file, so the relay can be restored after a restart.
+state_path = os.path.join(os.path.dirname(os.path.abspath(config_path)), 'relay_state.json')
+SAVE_FAILED = (
+    "Attention : ce choix n'a pas pu être enregistré, "
+    "le bot reviendra à l'état précédent s'il redémarre."
+)
 REQUIRED_SETTINGS = ('token', 'command_prefix')
 CHAT_RE = re.compile(r'<([^>]+)> (.+)')
 
@@ -36,6 +42,36 @@ def load_config(path):
     if not isinstance(data['command_prefix'], str) or not data['command_prefix'].strip():
         raise SystemExit(f"Configuration invalide ({path}) : command_prefix doit être une chaîne non vide.")
     return data
+
+
+def load_relay_channel(path):
+    """Return the saved relay channel id, or None if there is none."""
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            channel_id = json.load(f)['channel_id']
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        log.warning("État du relais illisible (%s) : %s", path, exc)
+        return None
+    return channel_id if isinstance(channel_id, int) else None
+
+
+def save_relay_channel(path, channel_id):
+    """Save the relay channel id; None forgets it. Return False if it failed."""
+    try:
+        if channel_id is None:
+            if os.path.exists(path):
+                os.unlink(path)
+            return True
+        tmp_path = f"{path}.tmp"
+        with open(tmp_path, 'w', encoding='utf-8') as f:
+            json.dump({'channel_id': channel_id}, f)
+        os.replace(tmp_path, path)
+    except OSError as exc:
+        log.warning("Impossible d'enregistrer l'état du relais (%s) : %s", path, exc)
+        return False
+    return True
 
 
 config = load_config(config_path)
@@ -89,6 +125,48 @@ async def _stop_relay():
         task.cancel()
 
 
+def _start_relay(channel):
+    # -n 0: only new lines, otherwise each start would post old messages again.
+    cmd = ['tail', '-n', '0', '-F', minecraft_log_path]
+    if use_sudo:
+        cmd.insert(0, 'sudo')
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        bufsize=1,
+        universal_newlines=True,
+        text=True,
+        start_new_session=True,
+    )
+    bot.minecraft_log_process = proc
+    bot.minecraft_channel_id = channel.id
+    bot.read_task = asyncio.create_task(_read_log(channel, proc))
+
+
+async def _restore_relay():
+    """Start the relay saved before a restart. Does nothing if it already runs."""
+    if getattr(bot, 'minecraft_channel_id', None):
+        return
+    channel_id = load_relay_channel(state_path)
+    if channel_id is None:
+        return
+    channel = bot.get_channel(channel_id)
+    if channel is None:  # archived threads are not in the cache
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except (discord.DiscordException, OSError) as exc:
+            log.warning("Relais non rétabli : canal %s introuvable (%s).", channel_id, exc)
+            return
+        if getattr(bot, 'minecraft_channel_id', None):  # enabled in the meantime
+            return
+    try:
+        _start_relay(channel)
+    except OSError:
+        log.exception("Relais non rétabli : lecture des logs impossible")
+        return
+    log.info("Relais rétabli dans le canal %s.", channel_id)
+
+
 async def _read_log(channel, proc):
     try:
         while True:
@@ -117,6 +195,8 @@ async def on_ready():
     log.info("%s has connected to Discord!", bot.user)
     game = discord.Game(name="mc.forezaaaa.fr")
     await bot.change_presence(activity=game)
+    # on_ready also fires after a reconnection; _restore_relay handles that.
+    await _restore_relay()
 
 
 @bot.command()
@@ -126,19 +206,11 @@ async def enable(ctx):
         return
 
     await _stop_relay()
-    cmd = ['sudo', 'tail', '-F', minecraft_log_path] if use_sudo else ['tail', '-F', minecraft_log_path]
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        bufsize=1,
-        universal_newlines=True,
-        text=True,
-        start_new_session=True,
-    )
-    bot.minecraft_log_process = proc
-    bot.minecraft_channel_id = ctx.channel.id
-    bot.read_task = asyncio.create_task(_read_log(ctx.channel, proc))
+    _start_relay(ctx.channel)
+    saved = save_relay_channel(state_path, ctx.channel.id)
     await ctx.send("Relais actif : Minecraft → Discord et Discord → Minecraft dans ce canal.")
+    if not saved:
+        await ctx.send(SAVE_FAILED)
 
 
 @bot.command()
@@ -147,11 +219,15 @@ async def disable(ctx):
         await ctx.send("Vous n'avez pas les permissions nécessaires pour exécuter cette commande.")
         return
 
+    # Also forget a saved relay that could not be restored.
+    saved = save_relay_channel(state_path, None)
     if getattr(bot, 'minecraft_channel_id', None):
         await _stop_relay()
         await ctx.send("Relais désactivé.")
     else:
         await ctx.send("Le relais n'était pas activé.")
+    if not saved:
+        await ctx.send(SAVE_FAILED)
 
 
 @bot.command()

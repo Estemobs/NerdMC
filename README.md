@@ -62,6 +62,8 @@ Le bot répond aux commandes suivantes dans les canaux où il a la permission de
 - `!disable` : Désactive le relais entre Minecraft et Discord
 - `!status` : Affiche l'état actuel du bot (disponible dans n'importe quel canal où le bot peut envoyer des messages)
 
+Le canal du relais est enregistré dans `relay_state.json`, à côté de `config.json` : le relais reprend tout seul après un redémarrage du bot, jusqu'à `!disable`.
+
 > **Note** : Les commandes `!enable` et `!disable` nécessitent la permission d'administrateur sur le serveur Discord.
 
 ## Avertissements

@@ -1,4 +1,5 @@
 config.json
+relay_state.json*
 venv/
 __pycache__/
 desktop.ini
