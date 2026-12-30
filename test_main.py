@@ -46,5 +46,11 @@ class ChatRegexTest(unittest.TestCase):
         self.assertIsNone(main.CHAT_RE.search('[12:00:00] [Server thread/INFO]: Steve joined the game'))
 
 
+class MentionsTest(unittest.TestCase):
+    def test_bot_never_pings_anyone(self):
+        # An empty "parse" list tells Discord to ignore every mention in the text.
+        self.assertEqual(main.bot.allowed_mentions.to_dict(), {'parse': []})
+
+
 if __name__ == '__main__':
     unittest.main()

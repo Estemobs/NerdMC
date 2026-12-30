@@ -47,7 +47,12 @@ minecraft_log_path = config.get('minecraft_log_path', '/home/minecraft/logs/late
 minecraft_tmux_session = config.get('minecraft_tmux_session', 'minecraft')
 use_sudo = config.get('use_sudo', True)
 
-bot = commands.Bot(command_prefix=config['command_prefix'], intents=intents)
+# Relayed chat is untrusted: no message sent by the bot may ping anyone.
+bot = commands.Bot(
+    command_prefix=config['command_prefix'],
+    intents=intents,
+    allowed_mentions=discord.AllowedMentions.none(),
+)
 
 if shutil.which('tmux') is None:
     log.warning("tmux introuvable dans le PATH : l'envoi Discord → Minecraft ne fonctionnera pas.")
