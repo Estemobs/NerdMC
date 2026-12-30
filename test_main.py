@@ -2,7 +2,9 @@ import asyncio
 import json
 import os
 import shutil
+import subprocess
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -53,6 +55,53 @@ class MentionsTest(unittest.TestCase):
     def test_bot_never_pings_anyone(self):
         # An empty "parse" list tells Discord to ignore every mention in the text.
         self.assertEqual(main.bot.allowed_mentions.to_dict(), {'parse': []})
+
+
+class DiscordToMinecraftTest(unittest.IsolatedAsyncioTestCase):
+    def test_text_is_kept_on_one_short_line(self):
+        self.assertEqual(main._one_line('hi\r\nstop\u2028op me\x1b[A\tend\n'), 'hi stop op me [A end')
+        self.assertEqual(main._one_line('\n \n'), '')
+        self.assertEqual(len(main._one_line('a' * 2000)), main.MAX_RELAY_LENGTH)
+
+    async def _relay(self, content):
+        message = mock.Mock(content=content, channel=mock.Mock(id=42))
+        message.author.bot = False
+        message.author.__str__ = lambda _: 'steve'
+        with (
+            mock.patch.object(main.bot, 'minecraft_channel_id', 42, create=True),
+            mock.patch.object(main.bot, 'process_commands', mock.AsyncMock()) as commands,
+            mock.patch.object(main.subprocess, 'run') as run,
+        ):
+            await main.on_message(message)
+        commands.assert_awaited_once()
+        return [call.args[0] for call in run.call_args_list]
+
+    async def test_multi_line_message_is_one_say(self):
+        (cmd,) = await self._relay('hello\nstop')
+        self.assertEqual([arg for arg in cmd if 'hello' in arg], ['say steve: hello stop'])
+        self.assertEqual(cmd[cmd.index('say steve: hello stop') - 1], '-l')
+
+    async def test_message_without_text_is_not_sent(self):
+        self.assertEqual(await self._relay(''), [])
+
+    @unittest.skipUnless(shutil.which('tmux'), 'tmux is required')
+    def test_console_receives_each_message_as_one_line(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        out = os.path.join(folder, 'console')
+        session = f'nerdmc-test-{os.getpid()}'
+        subprocess.run(['tmux', 'new-session', '-d', '-s', session, f'cat > {out}'], check=True)
+        self.addCleanup(subprocess.run, ['tmux', 'kill-session', '-t', session])
+        with (
+            mock.patch.object(main, 'minecraft_tmux_session', session),
+            mock.patch.object(main, 'use_sudo', False),
+        ):
+            for text in ('a\nstop', 'Enter;', 'x ; y \\;', "it's $HOME"):
+                subprocess.run(main._say_command('steve', main._one_line(text)), check=True)
+        time.sleep(0.5)
+        with open(out, encoding='utf-8') as f:
+            self.assertEqual(f.read().splitlines(), [
+                'say steve: a stop', 'say steve: Enter;', 'say steve: x ; y \\;', "say steve: it's $HOME"])
 
 
 class RelayStateTest(unittest.TestCase):
