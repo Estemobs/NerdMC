@@ -9,6 +9,7 @@ import logging
 import shutil
 import signal
 import re
+import unicodedata
 
 config_path = os.environ.get('NERDMC_CONFIG', 'config.json')
 # Kept next to the config file, so the relay can be restored after a restart.
@@ -18,6 +19,7 @@ SAVE_FAILED = (
     "le bot reviendra à l'état précédent s'il redémarre."
 )
 REQUIRED_SETTINGS = ('token', 'command_prefix')
+MAX_RELAY_LENGTH = 256  # same limit as the game chat
 CHAT_RE = re.compile(r'<([^>]+)> (.+)')
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
@@ -251,6 +253,41 @@ async def status(ctx):
     await ctx.send(embed=embed)
 
 
+def _one_line(text):
+    """Return text on a single line, without control characters, cut to the chat limit."""
+    text = ''.join(' ' if unicodedata.category(c) in ('Cc', 'Zl', 'Zp') else c for c in text)
+    text = ' '.join(text.split())
+    return text if len(text) <= MAX_RELAY_LENGTH else text[:MAX_RELAY_LENGTH - 1] + '…'
+
+
+def _say_command(username, text):
+    line = f"say {_one_line(username)}: {text}"
+    if line.endswith(';'):  # tmux reads a final ";" as the end of its own command
+        line = line[:-1] + '\\;'
+    # One tmux call for the text and Enter, so two messages cannot be mixed.
+    target = ['send-keys', '-t', minecraft_tmux_session]
+    cmd = ['tmux', *target, '-l', line, ';', *target, 'Enter']
+    return ['sudo', *cmd] if use_sudo else cmd
+
+
+async def _send_to_minecraft(username, text):
+    try:
+        await asyncio.to_thread(
+            subprocess.run,
+            _say_command(username, text),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=True,
+        )
+        log.info("Message envoyé dans Minecraft : %s", text)
+    except subprocess.CalledProcessError as e:
+        log.error("Erreur lors de l'envoi du message dans Minecraft : %s\n%s", e, e.stderr)
+    except Exception:
+        log.exception("Erreur lors de l'envoi du message dans Minecraft")
+
+
 @bot.event
 async def on_message(message):
     if message.author.bot:
@@ -259,22 +296,9 @@ async def on_message(message):
     channel_id = getattr(bot, 'minecraft_channel_id', None)
     if channel_id and message.channel.id == channel_id:
         username = str(message.author)
-        cmd = ['sudo', 'tmux', 'send-keys', '-t', minecraft_tmux_session, f"say {username}: {message.content}", 'C-j'] if use_sudo else ['tmux', 'send-keys', '-t', minecraft_tmux_session, f"say {username}: {message.content}", 'C-j']
-        try:
-            await asyncio.to_thread(
-                subprocess.run,
-                cmd,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                check=True,
-            )
-            log.info("Message envoyé dans Minecraft : %s", message.content)
-        except subprocess.CalledProcessError as e:
-            log.error("Erreur lors de l'envoi du message dans Minecraft : %s\n%s", e, e.stderr)
-        except Exception:
-            log.exception("Erreur lors de l'envoi du message dans Minecraft")
+        text = _one_line(message.content)
+        if text:
+            await _send_to_minecraft(username, text)
 
     await bot.process_commands(message)
 
