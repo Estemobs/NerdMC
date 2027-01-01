@@ -29,18 +29,18 @@ log = logging.getLogger('nerdmc')
 def load_config(path):
     if not os.path.exists(path):
         raise SystemExit(
-            f"Configuration introuvable : {path}. Copiez config.json.example vers config.json."
+            f"Configuration not found: {path}. Copy config.json.example to config.json."
         )
     try:
         with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)
     except (OSError, json.JSONDecodeError) as exc:
-        raise SystemExit(f"Configuration invalide ({path}) : {exc}") from exc
+        raise SystemExit(f"Invalid configuration ({path}): {exc}") from exc
     if not isinstance(data, dict):
         raise SystemExit(f"Invalid configuration ({path}): a JSON object is expected.")
     missing = [key for key in REQUIRED_SETTINGS if not data.get(key)]
     if missing:
-        raise SystemExit(f"Configuration invalide ({path}) : champs manquants {', '.join(missing)}.")
+        raise SystemExit(f"Invalid configuration ({path}): missing fields {', '.join(missing)}.")
     if not isinstance(data['command_prefix'], str) or not data['command_prefix'].strip():
         raise SystemExit(f"Invalid configuration ({path}): command_prefix must be a non-empty string.")
     return data
