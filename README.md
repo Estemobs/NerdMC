@@ -2,6 +2,14 @@
 
 NerdMC is a Discord bot. It relays the game messages live to a chosen Discord channel.
 
+```mermaid
+flowchart LR
+    M["Minecraft server<br>(tmux session)"] -- "latest.log" --> B["NerdMC"]
+    B -- "chat messages" --> D["Discord channel"]
+    D -- "messages" --> B
+    B -- "say command through tmux" --> M
+```
+
 ## Main features
 
 - Sends the Minecraft chat live to a Discord channel
