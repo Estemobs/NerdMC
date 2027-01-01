@@ -104,7 +104,7 @@ The relay channel is saved in `relay_state.json`, next to `config.json`: the rel
 
 ## Project status
 
-Version 1.0.1: **project finished**. Every feature described above is delivered and covered by unit tests (`python -m unittest -v`); the CI runs the linter (`ruff check .`), the tests and the compile check. Dependency updates are automated by Renovate.
+**Project finished**. Every feature described above is delivered (versions in [CHANGELOG.md](CHANGELOG.md)) and covered by unit tests (`python -m unittest -v`); the CI runs the linter (`ruff check .`), the tests and the compile check. Dependency updates are automated by Renovate.
 
 > Recommended last step before production: check the relay in real conditions, on a Minecraft server (`tmux` + `sudo`) and a test Discord server.
 
