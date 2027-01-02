@@ -20,7 +20,7 @@ oauthlib==4.0.1
 packaging==26.4
 platformdirs==4.16.0
 propcache==0.5.4
-pycparser==3.12
+pycparser==3.13
 Pygments==2.21.1
 PyJWT==2.15.1
 python-dotenv==1.2.5
